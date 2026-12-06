@@ -18,40 +18,90 @@
     <div class="app-container">
 
       <!-- ============================================================
-           VIEW 1: HOME — MY CONFUSIONS
+           GLOBAL NAVIGATION BAR
+           ============================================================ -->
+      <nav class="app-nav" aria-label="Primary navigation">
+        <div class="nav-inner">
+          <button id="nav-brand" class="nav-brand" type="button" aria-label="Unstuck home">
+            <span class="nav-logo" aria-hidden="true">U</span>
+            <span class="nav-brand-name">Unstuck</span>
+          </button>
+          <div class="nav-tabs">
+            <button id="nav-home" class="nav-tab" type="button">Home</button>
+            <button id="nav-mypage" class="nav-tab" type="button">My Page</button>
+          </div>
+          <button id="btn-open-add" class="btn btn-primary nav-cta" type="button">
+            <span aria-hidden="true">+</span> New confusion
+          </button>
+        </div>
+      </nav>
+
+      <!-- ============================================================
+           VIEW 1: HOME — DASHBOARD + CONFUSIONS
            ============================================================ -->
       <section id="view-home" class="view active" aria-labelledby="home-title">
-        <header class="app-header">
-          <div class="brand-row">
-            <div>
-              <h1 id="home-title" class="app-title">Unstuck</h1>
-              <p class="app-subtitle">Turn confusion into better questions.</p>
-            </div>
-            <button id="btn-open-add" class="btn btn-primary" type="button">
-              + Add Confusion
-            </button>
+        <main class="page">
+          <div class="page-head">
+            <p id="home-eyebrow" class="page-eyebrow">Daily reflection</p>
+            <h1 id="home-title" class="page-title">Welcome back</h1>
+            <p id="home-sub" class="page-sub">Here's where your courses stand.</p>
           </div>
-        </header>
 
-        <main>
+          <section id="home-dashboard" class="dashboard" aria-label="Your learning overview" style="display: none;">
+            <!-- Dashboard injected via script.js -->
+          </section>
+
+          <div class="section-head">
+            <h2 class="section-title">Your confusions</h2>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-row">
+              <span class="filter-label">Course</span>
+              <div id="filter-courses" class="filter-row" style="flex:1;"></div>
+            </div>
+            <div class="filter-row">
+              <span class="filter-label">Status</span>
+              <div id="filter-status" class="filter-row" style="flex:1;"></div>
+            </div>
+          </div>
+
           <div id="confusions-list" class="cards-list" role="list">
             <!-- Dynamic cards injected via script.js -->
           </div>
 
           <div id="empty-state" class="empty-state" style="display: none;">
             <p class="empty-state-text">
-              Nothing here yet. Capture something confusing from your next class!
+              Nothing here yet. Capture something confusing from your next class.
             </p>
-            <button id="btn-empty-add" class="btn btn-secondary" type="button">
-              + Capture My First Confusion
+            <button id="btn-empty-add" class="btn btn-primary" type="button">
+              + Capture my first confusion
             </button>
           </div>
+        </main>
+      </section>
 
-          <div class="home-footer-actions">
-            <button id="btn-reset-data" class="link-subtle" type="button">
-              Reset Sample Confusions
-            </button>
+      <!-- ============================================================
+           VIEW: MY PAGE (Profile, history, emotion journey, trends)
+           ============================================================ -->
+      <section id="view-mypage" class="view" aria-labelledby="mypage-title">
+        <div class="stage-top-bar">
+          <button id="btn-back-from-mypage" class="back-link" type="button" style="margin-bottom: 0;">
+            ← Back to Home
+          </button>
+        </div>
+
+        <header class="app-header">
+          <div class="brand-row">
+            <div>
+              <h1 id="mypage-title" class="app-title">My Page</h1>
+              <p class="app-subtitle">Your learning journey so far.</p>
+            </div>
           </div>
+        </header>
+
+        <main id="mypage-body">
+          <!-- Injected via script.js -->
         </main>
       </section>
 
@@ -60,34 +110,27 @@
            ============================================================ -->
       <section id="view-workspace" class="view" aria-labelledby="workspace-title">
         <button id="btn-back-from-workspace" class="back-link" type="button">
-          ← My Confusions
+          ← Back
         </button>
 
-        <!-- Confusion Header Card -->
+        <!-- Combined header: source, note, understanding status, emotions -->
         <div class="detail-header-card">
           <div class="card-top-row" style="margin-bottom: 6px;">
             <span id="workspace-source-badge" class="detail-source-tag">Slides / PPT</span>
             <span id="workspace-activity-date" class="card-date-time"></span>
           </div>
           <h2 id="workspace-title" class="detail-original-note">Slide 12 — Schema Theory</h2>
-        </div>
 
-        <!-- Clickable Understanding Status Section -->
-        <button
-          type="button"
-          id="btn-open-understanding"
-          class="workspace-status-card"
-          aria-label="Open Understanding Check"
-        >
-          <div class="workspace-status-left">
-            <span class="workspace-status-heading">Understanding Status</span>
-            <div class="workspace-status-meta">
+          <button type="button" id="btn-open-understanding" class="ws-status-inline" aria-label="Open Understanding Check">
+            <span class="ws-status-left">
               <span id="workspace-understanding-badge" class="status-badge status-not-reviewed">Not Checked Yet</span>
               <span id="workspace-understanding-date" class="workspace-status-date"></span>
-            </div>
-          </div>
-          <span class="workspace-status-arrow" aria-hidden="true">›</span>
-        </button>
+            </span>
+            <span class="workspace-status-arrow" aria-hidden="true">›</span>
+          </button>
+
+          <div id="workspace-emotion" class="ws-emotion"></div>
+        </div>
 
         <!-- Four Learning Stages Navigation -->
         <div class="workspace-journey-section">
@@ -95,46 +138,12 @@
             <h3 class="workspace-section-title">Your Learning Journey</h3>
           </div>
 
-          <div id="workspace-stages-grid" class="workspace-stages-grid">
-            <button type="button" class="stage-tile" data-stage="capture">
-              <div class="stage-tile-top">
-                <span class="stage-num">01</span>
-                <span id="stage-status-capture" class="stage-check-icon" aria-hidden="true"></span>
-              </div>
-              <div class="stage-tile-title">Capture</div>
-              <div class="stage-tile-sub">Record confusion</div>
-            </button>
-
-            <button type="button" class="stage-tile" data-stage="clarify">
-              <div class="stage-tile-top">
-                <span class="stage-num">02</span>
-                <span id="stage-status-clarify" class="stage-check-icon" aria-hidden="true"></span>
-              </div>
-              <div class="stage-tile-title">Clarify</div>
-              <div class="stage-tile-sub">Identify your gap</div>
-            </button>
-
-            <button type="button" class="stage-tile" data-stage="act">
-              <div class="stage-tile-top">
-                <span class="stage-num">03</span>
-                <span id="stage-status-act" class="stage-check-icon" aria-hidden="true"></span>
-              </div>
-              <div class="stage-tile-title">Act</div>
-              <div class="stage-tile-sub">Plan your approach</div>
-            </button>
-
-            <button type="button" class="stage-tile" data-stage="reflect">
-              <div class="stage-tile-top">
-                <span class="stage-num">04</span>
-                <span id="stage-status-reflect" class="stage-check-icon" aria-hidden="true"></span>
-              </div>
-              <div class="stage-tile-title">Reflect</div>
-              <div class="stage-tile-sub">Evaluate and adjust</div>
-            </button>
+          <div id="workspace-timeline" class="ws-timeline">
+            <!-- Stage timeline injected via script.js -->
           </div>
 
           <p class="workspace-journey-helper">
-            Choose any stage to view or update your work. Checkmarks indicate recorded activities, not mastery.
+            Tap any step to view or add to it. Dates show when you last worked on that step, not mastery.
           </p>
 
           <div class="workspace-actions-stack">
@@ -172,10 +181,10 @@
 
         <div class="detail-bottom-row">
           <button id="btn-delete-confusion" class="btn btn-danger btn-sm" type="button">
-            Delete this confusion
+            Delete
           </button>
           <button id="btn-workspace-home" class="btn btn-secondary btn-sm" type="button">
-            Back to My Confusions
+            Back
           </button>
         </div>
       </section>
@@ -220,6 +229,26 @@
         </header>
 
         <div class="card">
+          <div class="form-section">
+            <label class="form-label" style="margin-bottom: 4px;">Which course is this for?</label>
+            <p class="form-helper">Tag it so you can track confusion per course.</p>
+            <div id="capture-course-grid" class="course-pick-grid"></div>
+            <div id="capture-course-custom-row" class="emotion-custom-row" style="display: none;">
+              <input type="text" id="capture-course-custom" class="text-input" placeholder="New course name (e.g., MSTU 4133 Cognition & Computers)" maxlength="60" autocomplete="off" />
+              <button id="btn-capture-course-save" class="btn btn-secondary btn-sm" type="button">Add</button>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <label class="form-label" style="margin-bottom: 4px;">How are you feeling right now?</label>
+            <p class="form-helper">Naming the feeling is the first step to noticing it.</p>
+            <div id="capture-emotion-grid" class="emotion-grid" role="group" aria-label="Current feeling"></div>
+            <div id="capture-emotion-custom-row" class="emotion-custom-row" style="display: none;">
+              <input type="text" id="capture-emotion-custom" class="text-input" placeholder="Name your own feeling (e.g., exhausted)" maxlength="24" autocomplete="off" />
+              <button type="button" id="btn-capture-emotion-custom-save" class="btn btn-secondary btn-sm" type="button">Set</button>
+            </div>
+          </div>
+
           <div class="form-section">
             <label class="form-label" style="margin-bottom: 12px;">Where did you get confused?</label>
             <div id="capture-category-pills" class="category-pill-grid">
@@ -809,6 +838,18 @@
           </div>
         </article>
 
+        <!-- How do you feel now? (emotion after) -->
+        <article class="reflection-card" id="understanding-emotion-card">
+          <h4 class="reflection-card-title">How do you feel now?</h4>
+          <p class="reflection-card-desc">Compare this with how you felt when you first captured it.</p>
+          <div id="understanding-emotion-grid" class="emotion-grid" role="group" aria-label="Current feeling"></div>
+          <div id="understanding-emotion-custom-row" class="emotion-custom-row" style="display: none;">
+            <input type="text" id="understanding-emotion-custom" class="text-input" placeholder="Name your own feeling" maxlength="24" autocomplete="off" />
+            <button type="button" id="btn-understanding-emotion-custom-save" class="btn btn-secondary btn-sm" type="button">Set</button>
+          </div>
+          <div id="understanding-emotion-shift" class="emotion-shift" style="display: none;"></div>
+        </article>
+
         <!-- Lightweight Understanding History -->
         <div id="understanding-history-card" class="collapsible-history-box" style="display: none;">
           <button
@@ -912,6 +953,14 @@
             Yes, Delete
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Sticky Save / Cancel bar for logging stages -->
+    <div id="stage-actionbar" class="stage-actionbar" style="display: none;">
+      <div class="stage-actionbar-inner">
+        <button id="stage-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="stage-save" class="btn btn-primary" type="button">Save</button>
       </div>
     </div>
 

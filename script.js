@@ -10,7 +10,8 @@
   // CONSTANTS & TAXONOMY DATA
   // ---------------------------------------------------------------------------
 
-  const STORAGE_KEY = 'unstuck_confusions_v1';
+  const STORAGE_KEY = 'unstuck_confusions_v3';
+  const USER_NAME = 'Davin';
 
   const STRATEGIES_LIST = [
     'Ask a teacher or classmate.',
@@ -78,6 +79,71 @@
     ]
   };
 
+  // Epistemic emotions (Muis, Chevrier & Singh, 2018) for before/after logging
+  const EMOTIONS = [
+    { label: 'Curious',    emoji: '🤔', valence: 'positive' },
+    { label: 'Joyful',     emoji: '😊', valence: 'positive' },
+    { label: 'Surprised',  emoji: '😮', valence: 'neutral' },
+    { label: 'Confused',   emoji: '😕', valence: 'negative' },
+    { label: 'Frustrated', emoji: '😤', valence: 'negative' },
+    { label: 'Anxious',    emoji: '😰', valence: 'negative' },
+    { label: 'Bored',      emoji: '😐', valence: 'negative' }
+  ];
+
+  function getEmotionMeta(value) {
+    if (!value) return null;
+    const found = EMOTIONS.find(e => e.label === value);
+    if (found) return found;
+    return { label: value, emoji: '✎', valence: 'neutral' }; // custom
+  }
+
+  // Courses (each confusion is tagged to a course)
+  const COURSE_COLORS = ['#d8d6fa', '#fbdde7', '#cbeede', '#fbeec6', '#fbdcd4', '#dbeafb', '#e8ddf7', '#d2eee8'];
+  const DEFAULT_COURSES = [
+    'MSTU4028 Technology and Culture',
+    'MSTU4133 Cognition and Computers',
+    'MSTU4504 Ethical Issues in Tech Design',
+    'General'
+  ];
+
+  // Fixed colors for the known courses so each is distinct and stable
+  const COURSE_COLOR_MAP = {
+    'MSTU4028 Technology and Culture': '#dad8fb',        // soft lavender
+    'MSTU4133 Cognition and Computers': '#fbeec2',       // soft yellow
+    'MSTU4504 Ethical Issues in Tech Design': '#cbeede', // soft mint
+    'General': '#fbdde7'                                 // soft pink
+  };
+
+  function courseColor(name) {
+    if (!name) return '#cfcbe0';
+    if (COURSE_COLOR_MAP[name]) return COURSE_COLOR_MAP[name];
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return COURSE_COLORS[h % COURSE_COLORS.length];
+  }
+
+  function courseInitials(name) {
+    if (!name) return '?';
+    const codeMatch = name.match(/\b([A-Za-z]{2,4})\s?(\d{3,4})\b/);
+    if (codeMatch) return codeMatch[2].slice(-2); // last 2 digits of the course number
+    const words = name.trim().split(/\s+/);
+    return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase();
+  }
+
+  // Full course code for the badge, e.g. "MSTU4028" (no course name)
+  function courseCode(name) {
+    if (!name) return '';
+    const m = name.match(/\b([A-Za-z]{2,4})\s?(\d{3,4})\b/);
+    return m ? (m[1] + m[2]).toUpperCase() : name;
+  }
+
+  function getKnownCourses() {
+    const set = new Set();
+    confusions.forEach(c => { if (c.course) set.add(c.course); });
+    DEFAULT_COURSES.forEach(c => set.add(c));
+    return [...set];
+  }
+
   // Date & Time formatting helpers
   function formatDateTime(isoString) {
     if (!isoString) return '';
@@ -98,19 +164,18 @@
   // Initial 2 Realistic Sample Cards
   function createInitialSampleCards() {
     const now = Date.now();
-    const t4h = new Date(now - 14400000).toISOString();
-    const t3h = new Date(now - 10800000).toISOString();
-    const t2h = new Date(now - 7200000).toISOString();
-    const t1h = new Date(now - 3600000).toISOString();
+    const day = 86400000;
+    const iso = d => new Date(now - d).toISOString();
 
     return [
       {
         id: 'sample-1',
+        course: 'MSTU4133 Cognition and Computers',
         source: 'Slides / PPT',
         note: 'Slide 12 — Schema Theory',
-        createdAt: t4h,
-        updatedAt: t1h,
-        lastActivityAt: t1h,
+        createdAt: iso(9 * day),
+        updatedAt: iso(7 * day),
+        lastActivityAt: iso(7 * day),
         lastActiveStage: 'reflect',
         clarify: {
           priorKnowledge: 'I understand that schemas are organized knowledge structures.',
@@ -121,9 +186,9 @@
           helpPreferences: ['Give me a concrete example.'],
           questionDraft: 'Could you give an example of how schemas help organize new concepts during learning?',
           plannedStrategies: ['Ask a teacher or classmate.', 'Review learning materials.'],
-          planUpdatedAt: t3h,
+          planUpdatedAt: iso(8 * day),
           planHistory: [
-            { strategies: ['Ask a teacher or classmate.', 'Review learning materials.'], timestamp: t3h }
+            { strategies: ['Ask a teacher or classmate.', 'Review learning materials.'], timestamp: iso(8 * day) }
           ]
         },
         reflect: {
@@ -132,29 +197,120 @@
           noneHelped: false,
           timeSpent: 'Less than 30 minutes.',
           nextDecision: 'Continue practicing.',
-          updatedAt: t2h
+          updatedAt: iso(7 * day)
         },
         understanding: {
           currentStatus: 'Partially Understood',
-          updatedAt: t1h,
+          updatedAt: iso(7 * day),
           understoodAt: null,
           history: [
-            { status: 'Still Confused', timestamp: t3h },
-            { status: 'Partially Understood', timestamp: t1h }
+            { status: 'Still Confused', timestamp: iso(8 * day) },
+            { status: 'Partially Understood', timestamp: iso(7 * day) }
           ]
-        }
+        },
+        emotion: { before: 'Confused', beforeAt: iso(9 * day), after: 'Curious', afterAt: iso(7 * day) },
+        stageAt: { capture: iso(9 * day), clarify: iso(8 * day), act: iso(8 * day), reflect: iso(7 * day) },
+        stageEmotion: { clarify: 'Anxious', act: 'Curious', reflect: 'Curious' }
       },
       {
         id: 'sample-2',
-        source: "Teacher's Explanation",
-        note: 'Gradient descent learning rate alpha',
-        createdAt: t4h,
-        updatedAt: t3h,
-        lastActivityAt: t3h,
+        course: 'MSTU4133 Cognition and Computers',
+        source: 'Reading',
+        note: 'Bayesian priors vs likelihood',
+        createdAt: iso(16 * day),
+        updatedAt: iso(14 * day),
+        lastActivityAt: iso(14 * day),
+        lastActiveStage: 'reflect',
+        clarify: {
+          priorKnowledge: 'I know a prior is a belief before seeing data.',
+          confusionDetails: ["I can't distinguish it from similar concepts."],
+          primaryConcern: null
+        },
+        act: {
+          helpPreferences: ['Compare two similar concepts.'],
+          questionDraft: 'How exactly does the likelihood differ from the prior when updating a belief?',
+          plannedStrategies: ['Review learning materials.', 'Practice independently.'],
+          planUpdatedAt: iso(15 * day),
+          planHistory: [
+            { strategies: ['Review learning materials.', 'Practice independently.'], timestamp: iso(15 * day) }
+          ]
+        },
+        reflect: {
+          actualStrategies: ['Review learning materials.', 'Practice independently.'],
+          helpfulStrategies: ['Practice independently.'],
+          noneHelped: false,
+          timeSpent: '30 minutes to 2 hours.',
+          nextDecision: 'Nothing for now.',
+          updatedAt: iso(14 * day)
+        },
+        understanding: {
+          currentStatus: 'Understood',
+          updatedAt: iso(14 * day),
+          understoodAt: iso(14 * day),
+          history: [
+            { status: 'Still Confused', timestamp: iso(15 * day) },
+            { status: 'Understood', timestamp: iso(14 * day) }
+          ]
+        },
+        emotion: { before: 'Frustrated', beforeAt: iso(16 * day), after: 'Joyful', afterAt: iso(14 * day) },
+        stageAt: { capture: iso(16 * day), clarify: iso(15 * day), act: iso(15 * day), reflect: iso(14 * day) },
+        stageEmotion: { clarify: 'Confused', act: 'Curious', reflect: 'Joyful' }
+      },
+      {
+        id: 'sample-3',
+        course: 'MSTU4028 Technology and Culture',
+        source: 'Class Discussion',
+        note: 'Technological determinism vs social construction',
+        createdAt: iso(5 * day),
+        updatedAt: iso(2 * day),
+        lastActivityAt: iso(2 * day),
+        lastActiveStage: 'reflect',
+        clarify: {
+          priorKnowledge: 'I get that technology shapes society, but not the reverse direction.',
+          confusionDetails: ["I don't understand how different ideas relate."],
+          primaryConcern: null
+        },
+        act: {
+          helpPreferences: ['Explain how different concepts relate.'],
+          questionDraft: 'Is social construction the opposite of determinism, or can both be true at once?',
+          plannedStrategies: ['Ask a teacher or classmate.', 'Review learning materials.'],
+          planUpdatedAt: iso(4 * day),
+          planHistory: [
+            { strategies: ['Ask a teacher or classmate.', 'Review learning materials.'], timestamp: iso(4 * day) }
+          ]
+        },
+        reflect: {
+          actualStrategies: ['Ask a teacher or classmate.'],
+          helpfulStrategies: ['Ask a teacher or classmate.'],
+          noneHelped: false,
+          timeSpent: 'Less than 30 minutes.',
+          nextDecision: 'Nothing for now.',
+          updatedAt: iso(2 * day)
+        },
+        understanding: {
+          currentStatus: 'Understood',
+          updatedAt: iso(2 * day),
+          understoodAt: iso(2 * day),
+          history: [
+            { status: 'Partially Understood', timestamp: iso(4 * day) },
+            { status: 'Understood', timestamp: iso(2 * day) }
+          ]
+        },
+        emotion: { before: 'Anxious', beforeAt: iso(5 * day), after: 'Curious', afterAt: iso(2 * day) },
+        stageAt: { capture: iso(5 * day), clarify: iso(4 * day), act: iso(4 * day), reflect: iso(2 * day) }
+      },
+      {
+        id: 'sample-4',
+        course: 'MSTU4504 Ethical Issues in Tech Design',
+        source: 'Reading',
+        note: 'Where persuasive design becomes a dark pattern',
+        createdAt: iso(1 * day),
+        updatedAt: iso(1 * day),
+        lastActivityAt: iso(1 * day),
         lastActiveStage: 'clarify',
         clarify: {
           priorKnowledge: '',
-          confusionDetails: ["I don't understand some terms."],
+          confusionDetails: ["I can't distinguish it from similar concepts.", "I'm not sure whether my understanding is correct."],
           primaryConcern: null
         },
         act: {
@@ -174,12 +330,14 @@
         },
         understanding: {
           currentStatus: 'Still Confused',
-          updatedAt: t3h,
+          updatedAt: iso(1 * day),
           understoodAt: null,
           history: [
-            { status: 'Still Confused', timestamp: t3h }
+            { status: 'Still Confused', timestamp: iso(1 * day) }
           ]
-        }
+        },
+        emotion: { before: 'Frustrated', beforeAt: iso(1 * day), after: null, afterAt: null },
+        stageAt: { capture: iso(1 * day), clarify: iso(1 * day) }
       }
     ];
   }
@@ -189,10 +347,28 @@
   // ---------------------------------------------------------------------------
 
   let confusions = [];
+
+  // Daily mood log (separate from per-confusion emotions)
+  const MOOD_KEY = 'unstuck_mood_v1';
+  let moodLog = {};
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function loadMood() {
+    try { moodLog = JSON.parse(localStorage.getItem(MOOD_KEY)) || {}; }
+    catch (e) { moodLog = {}; }
+  }
+  function saveMood() {
+    try { localStorage.setItem(MOOD_KEY, JSON.stringify(moodLog)); } catch (e) {}
+  }
   let currentActiveId = null;
   let currentViewName = 'home';
   let isNewCaptureSession = false;
   let pendingNewSource = '';
+  let pendingEmotionBefore = '';
+  let pendingCourse = '';
+  let animateDashboardNext = false;
 
   let activeQ2Category = null;
   let activeQ3Category = null;
@@ -340,6 +516,10 @@
       c.source = 'General';
       changed = true;
     }
+    if (!c.course) {
+      c.course = 'General';
+      changed = true;
+    }
     if (!c.createdAt) {
       c.createdAt = new Date().toISOString();
       changed = true;
@@ -466,6 +646,29 @@
       if (!Array.isArray(c.understanding.history)) { c.understanding.history = []; changed = true; }
     }
 
+    // Per-stage last-worked timestamps (for the per-confusion timeline)
+    if (!c.stageAt || typeof c.stageAt !== 'object') {
+      c.stageAt = {};
+      changed = true;
+    }
+
+    // Per-stage emotions (clarify/act/reflect; capture & understanding reuse emotion.before/after)
+    if (!c.stageEmotion || typeof c.stageEmotion !== 'object') {
+      c.stageEmotion = {};
+      changed = true;
+    }
+
+    // Migrate Emotion nested object (before/after epistemic emotion logging)
+    if (!c.emotion || typeof c.emotion !== 'object') {
+      c.emotion = { before: null, beforeAt: null, after: null, afterAt: null };
+      changed = true;
+    } else {
+      if (c.emotion.before === undefined) { c.emotion.before = null; changed = true; }
+      if (c.emotion.beforeAt === undefined) { c.emotion.beforeAt = null; changed = true; }
+      if (c.emotion.after === undefined) { c.emotion.after = null; changed = true; }
+      if (c.emotion.afterAt === undefined) { c.emotion.afterAt = null; changed = true; }
+    }
+
     return changed;
   }
 
@@ -509,11 +712,51 @@
     card.lastActivityAt = nowIso;
     if (stageName) {
       card.lastActiveStage = stageName;
+      card.stageAt = card.stageAt || {};
+      card.stageAt[stageName] = nowIso;
     }
     saveConfusions();
     if (stageName) {
       showSavedIndicator(stageName);
     }
+  }
+
+  // When a stage was last worked on (for the per-confusion timeline)
+  function stageTime(card, key) {
+    const s = card.stageAt || {};
+    const fallback = card.updatedAt || card.createdAt || null;
+    if (key === 'capture') return s.capture || card.createdAt || fallback;
+    if (key === 'clarify') return s.clarify || (card.clarify && card.clarify.updatedAt) || fallback;
+    if (key === 'act') return s.act || (card.act && card.act.planUpdatedAt) || fallback;
+    if (key === 'reflect') return s.reflect || (card.reflect && card.reflect.updatedAt) || fallback;
+    if (key === 'understanding') return (card.understanding && card.understanding.updatedAt) || fallback;
+    return fallback;
+  }
+
+  // Per-stage emotion (capture/understanding reuse the before/after emotion; others use stageEmotion)
+  function getStageEmotion(card, key) {
+    if (key === 'capture') return card.emotion && card.emotion.before;
+    if (key === 'understanding') return card.emotion && card.emotion.after;
+    return card.stageEmotion && card.stageEmotion[key];
+  }
+
+  function setStageEmotion(card, key, value) {
+    const nowIso = new Date().toISOString();
+    card.emotion = card.emotion || { before: null, beforeAt: null, after: null, afterAt: null };
+    if (key === 'capture') {
+      card.emotion.before = value || null;
+      card.emotion.beforeAt = value ? nowIso : null;
+    } else if (key === 'understanding') {
+      card.emotion.after = value || null;
+      card.emotion.afterAt = value ? nowIso : null;
+    } else {
+      card.stageEmotion = card.stageEmotion || {};
+      if (value) card.stageEmotion[key] = value;
+      else delete card.stageEmotion[key];
+    }
+    card.updatedAt = nowIso;
+    card.lastActivityAt = nowIso;
+    saveConfusions();
   }
 
   // ---------------------------------------------------------------------------
@@ -522,6 +765,7 @@
 
   const viewsMap = {
     home: document.getElementById('view-home'),
+    mypage: document.getElementById('view-mypage'),
     workspace: document.getElementById('view-workspace'),
     capture: document.getElementById('view-capture'),
     clarify: document.getElementById('view-clarify'),
@@ -530,6 +774,45 @@
     understanding: document.getElementById('view-understanding'),
     revisit: document.getElementById('view-revisit')
   };
+
+  // Sticky Save / Cancel bar shown while logging a confusion stage
+  const STAGE_VIEWS = ['capture', 'clarify', 'act', 'reflect', 'understanding'];
+  const stageActionbar = document.getElementById('stage-actionbar');
+  const stageSaveBtn = document.getElementById('stage-save');
+  const stageCancelBtn = document.getElementById('stage-cancel');
+  let stageEditSnapshot = null;
+  let stageEditCardId = null;
+
+  if (stageSaveBtn) {
+    stageSaveBtn.addEventListener('click', () => {
+      flushPendingSave();
+      const card = getActiveConfusion();
+      showToast('Saved');
+      showView(card ? 'workspace' : 'home');
+    });
+  }
+  if (stageCancelBtn) {
+    stageCancelBtn.addEventListener('click', () => {
+      flushPendingSave(); // commits any pending text (may create a new card), which we then revert/discard
+      if (stageEditSnapshot && stageEditCardId) {
+        const idx = confusions.findIndex(c => c.id === stageEditCardId);
+        if (idx !== -1) confusions[idx] = stageEditSnapshot;
+        saveConfusions();
+        const id = stageEditCardId;
+        stageEditSnapshot = null;
+        stageEditCardId = null;
+        showView('workspace', id);
+      } else {
+        // Brand-new confusion with no prior state: discard it entirely
+        const card = getActiveConfusion();
+        if (card) {
+          confusions = confusions.filter(c => c.id !== card.id);
+          saveConfusions();
+        }
+        showView('home');
+      }
+    });
+  }
 
   function collapseAllWhyThisMatters() {
     document.querySelectorAll('.js-why-toggle').forEach(btn => {
@@ -578,6 +861,25 @@
     currentViewName = viewName;
     window.scrollTo({ top: 0, behavior: 'instant' });
 
+    const navHome = document.getElementById('nav-home');
+    const navMypage = document.getElementById('nav-mypage');
+    if (navHome && navMypage) {
+      navHome.classList.toggle('active', viewName === 'home');
+      navMypage.classList.toggle('active', viewName === 'mypage');
+    }
+
+    // Save / Cancel bar + edit snapshot for logging stages
+    if (STAGE_VIEWS.includes(viewName)) {
+      const activeForBar = getActiveConfusion();
+      stageEditCardId = activeForBar ? activeForBar.id : null;
+      stageEditSnapshot = activeForBar ? JSON.parse(JSON.stringify(activeForBar)) : null;
+      if (stageActionbar) stageActionbar.style.display = 'block';
+    } else {
+      stageEditSnapshot = null;
+      stageEditCardId = null;
+      if (stageActionbar) stageActionbar.style.display = 'none';
+    }
+
     switch (viewName) {
       case 'workspace':
         viewsMap.workspace.classList.add('active');
@@ -607,11 +909,18 @@
         viewsMap.revisit.classList.add('active');
         renderRevisitView();
         break;
+      case 'mypage':
+        currentActiveId = null;
+        isNewCaptureSession = false;
+        viewsMap.mypage.classList.add('active');
+        renderMyPage();
+        break;
       case 'home':
       default:
         currentActiveId = null;
         isNewCaptureSession = false;
         viewsMap.home.classList.add('active');
+        animateDashboardNext = true;
         renderHomeCards();
         break;
     }
@@ -623,6 +932,188 @@
 
   const confusionsListEl = document.getElementById('confusions-list');
   const emptyStateEl = document.getElementById('empty-state');
+  const dashboardEl = document.getElementById('home-dashboard');
+
+  // ---------------------------------------------------------------------------
+  // HOME DASHBOARD (This week / This month tracking + understanding overview)
+  // ---------------------------------------------------------------------------
+
+  function startOfWeekTs() {
+    // Week starts on Monday, local time
+    const now = new Date();
+    const day = now.getDay(); // 0 = Sun ... 6 = Sat
+    const daysSinceMonday = day === 0 ? 6 : day - 1;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysSinceMonday).getTime();
+  }
+
+  function startOfMonthTs() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  }
+
+  function toTs(isoString) {
+    if (!isoString) return NaN;
+    const t = new Date(isoString).getTime();
+    return isNaN(t) ? NaN : t;
+  }
+
+  function renderDashboard() {
+    if (!dashboardEl) return;
+
+    if (confusions.length === 0) {
+      dashboardEl.style.display = 'none';
+      dashboardEl.innerHTML = '';
+      return;
+    }
+    dashboardEl.style.display = 'flex';
+
+    const doAnimate = animateDashboardNext;
+    animateDashboardNext = false;
+
+    const total = confusions.length;
+
+    // Understanding distribution
+    let understood = 0, partially = 0, confused = 0, notChecked = 0;
+    confusions.forEach(c => {
+      const s = c.understanding ? c.understanding.currentStatus : null;
+      if (s === 'Understood') understood++;
+      else if (s === 'Partially Understood') partially++;
+      else if (s === 'Still Confused') confused++;
+      else notChecked++;
+    });
+
+    // Time-based tracking
+    const weekStart = startOfWeekTs();
+    const monthStart = startOfMonthTs();
+    let weekCaptured = 0, monthCaptured = 0;
+    confusions.forEach(c => {
+      const created = toTs(c.createdAt);
+      if (!isNaN(created)) {
+        if (created >= weekStart) weekCaptured++;
+        if (created >= monthStart) monthCaptured++;
+      }
+    });
+
+    const rate = total > 0 ? Math.round((understood / total) * 100) : 0;
+    const seg = n => (total > 0 ? (n / total) * 100 : 0);
+
+    // Weekly activity (last 8 weeks)
+    const msWeek = 7 * 24 * 3600 * 1000;
+    const curWeekStart = startOfWeekTs();
+    const buckets = [];
+    for (let i = 7; i >= 0; i--) buckets.push({ start: curWeekStart - i * msWeek, captured: 0 });
+    confusions.forEach(c => {
+      const cr = toTs(c.createdAt);
+      if (isNaN(cr)) return;
+      buckets.forEach(bk => { if (cr >= bk.start && cr < bk.start + msWeek) bk.captured++; });
+    });
+    const maxCap = Math.max(1, ...buckets.map(b => b.captured));
+    const activityBars = buckets.map((bk, idx) => {
+      const h = Math.round((bk.captured / maxCap) * 100);
+      const lbl = new Date(bk.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const isNow = idx === buckets.length - 1;
+      const startH = doAnimate ? 0 : h;
+      const delay = doAnimate ? idx * 70 : 0;
+      return `
+        <div class="act-col">
+          <div class="act-bar-track">
+            <div class="act-bar${isNow ? ' act-bar-now' : ''}" style="height: ${startH}%; transition-delay: ${delay}ms;" data-h="${h}" title="${bk.captured} captured">
+              ${bk.captured > 0 ? `<span class="act-bar-val">${bk.captured}</span>` : ''}
+            </div>
+          </div>
+          <span class="act-lbl">${isNow ? 'Now' : escapeHtml(lbl)}</span>
+        </div>`;
+    }).join('');
+
+    // By course
+    const courses = {};
+    confusions.forEach(c => {
+      const k = c.course || 'General';
+      if (!courses[k]) courses[k] = { total: 0, understood: 0 };
+      courses[k].total++;
+      if (c.understanding && c.understanding.currentStatus === 'Understood') courses[k].understood++;
+    });
+    const courseRows = Object.entries(courses)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([name, st]) => {
+        const pct = st.total > 0 ? Math.round((st.understood / st.total) * 100) : 0;
+        const col = courseColor(name);
+        return `
+          <div class="course-prog">
+            <div class="course-prog-top">
+              <span class="course-prog-name"><span class="course-dot" style="--course-color:${col};"></span>${escapeHtml(name)}</span>
+              <span class="course-prog-count">${st.understood}/${st.total} understood</span>
+            </div>
+            <div class="course-prog-track"><div class="course-prog-bar" style="width:${doAnimate ? 0 : pct}%; background:${col};" data-w="${pct}"></div></div>
+          </div>`;
+      }).join('');
+
+    const barSegments = [
+      { n: understood, cls: 'seg-understood' },
+      { n: partially, cls: 'seg-partially' },
+      { n: confused, cls: 'seg-confused' },
+      { n: notChecked, cls: 'seg-notchecked' }
+    ].filter(s => s.n > 0)
+      .map(s => `<div class="dash-bar-seg ${s.cls}" style="width: ${seg(s.n).toFixed(1)}%;"></div>`)
+      .join('');
+
+    dashboardEl.innerHTML = `
+      <div class="dash-top">
+        <div class="dash-ring-card">
+          <div class="dash-ring" style="--pct: ${doAnimate ? 0 : rate};" data-target="${rate}" role="img" aria-label="${rate} percent understood">
+            <div class="dash-ring-hole">
+              <span class="dash-ring-num">${rate}<small>%</small></span>
+              <span class="dash-ring-label">understood</span>
+            </div>
+          </div>
+          <div class="dash-ring-break" role="img" aria-label="Understanding breakdown">
+            <div class="dash-bar">${barSegments}</div>
+            <div class="dash-legend">
+              <span class="dash-legend-item"><i class="dot seg-understood"></i>Understood ${understood}</span>
+              <span class="dash-legend-item"><i class="dot seg-partially"></i>Partial ${partially}</span>
+              <span class="dash-legend-item"><i class="dot seg-confused"></i>Confused ${confused}</span>
+              <span class="dash-legend-item"><i class="dot seg-notchecked"></i>Unchecked ${notChecked}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-kpis">
+          <div class="kpi"><span class="kpi-num">${total}</span><span class="kpi-lbl">Total captured</span></div>
+          <div class="kpi"><span class="kpi-num">${weekCaptured}</span><span class="kpi-lbl">This week</span></div>
+          <div class="kpi"><span class="kpi-num">${monthCaptured}</span><span class="kpi-lbl">This month</span></div>
+          <div class="kpi"><span class="kpi-num">${understood}</span><span class="kpi-lbl">Resolved</span></div>
+        </div>
+      </div>
+
+      <div class="dash-cols">
+        <div class="dash-card">
+          <h3 class="dash-card-title">Activity</h3>
+          <p class="dash-card-sub">Captured per week · last 8 weeks</p>
+          <div class="act-chart">${activityBars}</div>
+        </div>
+        <div class="dash-card">
+          <h3 class="dash-card-title">Progress by course</h3>
+          <p class="dash-card-sub">Share understood in each course</p>
+          <div class="course-prog-list">${courseRows}</div>
+        </div>
+      </div>
+    `;
+
+    if (doAnimate) {
+      requestAnimationFrame(() => {
+        const ring = dashboardEl.querySelector('.dash-ring');
+        if (ring) ring.style.setProperty('--pct', ring.getAttribute('data-target') || rate);
+        dashboardEl.querySelectorAll('.act-bar').forEach(bar => {
+          const h = bar.getAttribute('data-h');
+          if (h !== null) bar.style.height = h + '%';
+        });
+        dashboardEl.querySelectorAll('.course-prog-bar').forEach(bar => {
+          const w = bar.getAttribute('data-w');
+          if (w !== null) bar.style.width = w + '%';
+        });
+      });
+    }
+  }
 
   function renderProgressItem(label, done) {
     return `
@@ -633,7 +1124,295 @@
     `;
   }
 
+  // ---------------------------------------------------------------------------
+  // EMOTION PICKER (reusable: Capture [before] + Understanding [after])
+  // ---------------------------------------------------------------------------
+
+  function buildEmotionGrid(gridEl, selectedValue) {
+    if (!gridEl) return;
+    const sel = selectedValue || '';
+    const isCustom = !!sel && !EMOTIONS.some(e => e.label === sel);
+    const chips = EMOTIONS.map(e => `
+      <button type="button" class="emotion-chip emotion-${e.valence}${e.label === sel ? ' selected' : ''}" data-emotion="${escapeHtml(e.label)}">
+        <span class="emotion-emoji" aria-hidden="true">${e.emoji}</span>
+        <span class="emotion-label">${escapeHtml(e.label)}</span>
+      </button>
+    `).join('');
+    const customChip = `
+      <button type="button" class="emotion-chip emotion-chip-add${isCustom ? ' selected' : ''}" data-emotion="__custom__">
+        <span class="emotion-emoji" aria-hidden="true">${isCustom ? '✎' : '+'}</span>
+        <span class="emotion-label">${isCustom ? escapeHtml(sel) : 'Other'}</span>
+      </button>
+    `;
+    gridEl.innerHTML = chips + customChip;
+  }
+
+  // ---------------------------------------------------------------------------
+  // MY PAGE (lifetime stats, emotion journey, activity trend, full history)
+  // ---------------------------------------------------------------------------
+
+  const mypageBody = document.getElementById('mypage-body');
+
+  function emotionMini(em) {
+    if (!em || (!em.before && !em.after)) return '';
+    const parts = [];
+    if (em.before) {
+      const b = getEmotionMeta(em.before);
+      parts.push(`<span class="emo-mini emo-${b.valence}">${b.emoji}</span>`);
+    }
+    if (em.before && em.after) parts.push('<span class="emo-mini-arrow">→</span>');
+    if (em.after) {
+      const a = getEmotionMeta(em.after);
+      parts.push(`<span class="emo-mini emo-${a.valence}">${a.emoji}</span>`);
+    }
+    return `<span class="emo-mini-wrap" title="How you felt before → after">${parts.join('')}</span>`;
+  }
+
+  // Compact journey arc for a card: first logged feeling -> last logged feeling across all 5 stages
+  function cardEmotionArc(card) {
+    const order = ['capture', 'clarify', 'act', 'reflect', 'understanding'];
+    const seq = order.map(k => getStageEmotion(card, k)).filter(Boolean);
+    if (seq.length === 0) return '';
+    const first = getEmotionMeta(seq[0]);
+    const last = getEmotionMeta(seq[seq.length - 1]);
+    if (seq.length === 1) {
+      return `<span class="emo-mini-wrap" title="How you felt"><span class="emo-mini emo-${first.valence}">${first.emoji}</span></span>`;
+    }
+    return `<span class="emo-mini-wrap" title="First → latest feeling"><span class="emo-mini emo-${first.valence}">${first.emoji}</span><span class="emo-mini-arrow">→</span><span class="emo-mini emo-${last.valence}">${last.emoji}</span></span>`;
+  }
+
+  function renderMyPage() {
+    if (!mypageBody) return;
+    const total = confusions.length;
+
+    if (total === 0) {
+      mypageBody.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-state-text">No confusions yet. Once you capture a few, your journey shows up here.</p>
+        </div>`;
+      return;
+    }
+
+    let understood = 0;
+    confusions.forEach(c => { if (c.understanding && c.understanding.currentStatus === 'Understood') understood++; });
+    const courseCount = new Set(confusions.map(c => c.course || 'General')).size;
+
+    // Emotion journey
+    const withBoth = confusions.filter(c => c.emotion && c.emotion.before && c.emotion.after);
+    let improvedCount = 0;
+    withBoth.forEach(c => {
+      const b = getEmotionMeta(c.emotion.before);
+      const a = getEmotionMeta(c.emotion.after);
+      if (b.valence === 'negative' && a.valence !== 'negative') improvedCount++;
+    });
+
+    // Timeline, most recent first
+    const sorted = [...confusions].sort((a, b) =>
+      new Date(b.lastActivityAt || b.createdAt) - new Date(a.lastActivityAt || a.createdAt)
+    );
+    const historyRows = sorted.map(card => {
+      const course = card.course || 'General';
+      const col = courseColor(course);
+      const statusMeta = getUnderstandingBadgeMeta(card.understanding ? card.understanding.currentStatus : null);
+      const updated = card.lastActivityAt || card.updatedAt || card.createdAt;
+      return `
+        <button type="button" class="hist-row" data-id="${escapeHtml(card.id)}">
+          <span class="course-code-badge" style="background:${col};">${escapeHtml(courseCode(course))}</span>
+          <div class="hist-main">
+            <div class="hist-note">${escapeHtml(card.note || '(no note)')}</div>
+            <div class="hist-dates">Logged ${escapeHtml(formatDateOnly(card.createdAt))} · Updated ${escapeHtml(formatDateOnly(updated))}</div>
+          </div>
+          <span class="status-badge ${statusMeta.className}">${escapeHtml(statusMeta.label)}</span>
+        </button>`;
+    }).join('');
+
+    const initial = (USER_NAME[0] || '?').toUpperCase();
+
+    mypageBody.innerHTML = `
+      <section class="profile-card">
+        <div class="profile-avatar">${escapeHtml(initial)}</div>
+        <h2 class="profile-name">${escapeHtml(USER_NAME)}</h2>
+        <p class="profile-handle">@${escapeHtml(USER_NAME.toLowerCase())}</p>
+        <div class="profile-stats">
+          <div class="profile-stat"><span class="num">${total}</span><span class="lbl">Captured</span></div>
+          <div class="profile-stat"><span class="num">${understood}</span><span class="lbl">Resolved</span></div>
+          <div class="profile-stat"><span class="num">${courseCount}</span><span class="lbl">Courses</span></div>
+        </div>
+      </section>
+
+      <section class="mp-panel">
+        <h3 class="mp-panel-title">Emotion journey</h3>
+        <p class="mp-panel-sub">${withBoth.length
+          ? `${improvedCount} of ${withBoth.length} confusions moved from a hard feeling toward a better one.`
+          : 'Log how you feel before and after to see your emotional shifts here.'}</p>
+        ${withBoth.length ? `<div class="journey-list">${withBoth.map(c => {
+          const b = getEmotionMeta(c.emotion.before);
+          const a = getEmotionMeta(c.emotion.after);
+          return `
+            <div class="journey-row">
+              <span class="journey-note">${escapeHtml(c.note || '(no note)')}</span>
+              <span class="journey-shift">
+                <span class="shift-chip shift-${b.valence}">${b.emoji} ${escapeHtml(b.label)}</span>
+                <span class="shift-arrow" aria-hidden="true">→</span>
+                <span class="shift-chip shift-${a.valence}">${a.emoji} ${escapeHtml(a.label)}</span>
+              </span>
+            </div>`;
+        }).join('')}</div>` : ''}
+      </section>
+
+      <section class="mp-panel">
+        <h3 class="mp-panel-title">History</h3>
+        <p class="mp-panel-sub">All ${total} confusion${total === 1 ? '' : 's'}, newest first.</p>
+        <div class="hist-list">${historyRows}</div>
+      </section>
+    `;
+
+    mypageBody.querySelectorAll('.hist-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const id = row.getAttribute('data-id');
+        if (id) showView('workspace', id);
+      });
+    });
+  }
+
+  // --- Home filters (course + status) ---
+  // Multi-select filters: empty set = All
+  const homeCourseFilter = new Set();
+  const homeStatusFilter = new Set();
+  const filterCoursesEl = document.getElementById('filter-courses');
+  const filterStatusEl = document.getElementById('filter-status');
+  const STATUS_FILTERS = [
+    { key: 'Still Confused', label: 'Still confused' },
+    { key: 'Partially Understood', label: 'Partial' },
+    { key: 'Understood', label: 'Understood' },
+    { key: '__unchecked__', label: 'Not checked' }
+  ];
+
+  function cardStatusKey(card) {
+    const s = card.understanding ? card.understanding.currentStatus : null;
+    return s || '__unchecked__';
+  }
+
+  function matchesFilters(card) {
+    const courseOk = homeCourseFilter.size === 0 || homeCourseFilter.has(card.course || 'General');
+    const statusOk = homeStatusFilter.size === 0 || homeStatusFilter.has(cardStatusKey(card));
+    return courseOk && statusOk;
+  }
+
+  function renderFilters() {
+    if (!filterCoursesEl || !filterStatusEl) return;
+    const counts = {};
+    confusions.forEach(c => { const k = c.course || 'General'; counts[k] = (counts[k] || 0) + 1; });
+    const courseKeys = Object.keys(counts).sort();
+
+    const allCourse = `<button type="button" class="filter-chip${homeCourseFilter.size === 0 ? ' active' : ''}" data-course="__all__">All <span class="filter-chip-count">${confusions.length}</span></button>`;
+    const courseChips = courseKeys.map(k => {
+      const dot = `<span class="course-dot" style="--course-color:${courseColor(k)};"></span>`;
+      return `<button type="button" class="filter-chip${homeCourseFilter.has(k) ? ' active' : ''}" data-course="${escapeHtml(k)}">${dot}${escapeHtml(k)} <span class="filter-chip-count">${counts[k]}</span></button>`;
+    }).join('');
+    filterCoursesEl.innerHTML = allCourse + courseChips;
+
+    const allStatus = `<button type="button" class="filter-chip${homeStatusFilter.size === 0 ? ' active' : ''}" data-status="__all__">All <span class="filter-chip-count">${confusions.length}</span></button>`;
+    const statusChips = STATUS_FILTERS.map(sf => {
+      const n = confusions.filter(c => cardStatusKey(c) === sf.key).length;
+      return `<button type="button" class="filter-chip${homeStatusFilter.has(sf.key) ? ' active' : ''}" data-status="${escapeHtml(sf.key)}">${escapeHtml(sf.label)} <span class="filter-chip-count">${n}</span></button>`;
+    }).join('');
+    filterStatusEl.innerHTML = allStatus + statusChips;
+  }
+
+  function toggleFilter(set, key) {
+    if (key === '__all__') { set.clear(); }
+    else if (set.has(key)) { set.delete(key); }
+    else { set.add(key); }
+  }
+
+  if (filterCoursesEl) {
+    filterCoursesEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.filter-chip');
+      if (!b) return;
+      toggleFilter(homeCourseFilter, b.getAttribute('data-course'));
+      renderHomeCards();
+    });
+  }
+  if (filterStatusEl) {
+    filterStatusEl.addEventListener('click', (e) => {
+      const b = e.target.closest('.filter-chip');
+      if (!b) return;
+      toggleFilter(homeStatusFilter, b.getAttribute('data-status'));
+      renderHomeCards();
+    });
+  }
+
+  const HOME_PROMPTS = [
+    'Ready to turn today’s confusion into a better question?',
+    'Ready to get unstuck today?',
+    'What made you curious in class today?',
+    'Let’s make one more thing click today.',
+    'Which confusion will you crack first?'
+  ];
+  const homeTitleEl = document.getElementById('home-title');
+  const homeSubEl = document.getElementById('home-sub');
+
+  function renderHomeHeader() {
+    if (homeTitleEl) homeTitleEl.innerHTML = `Welcome back, ${escapeHtml(USER_NAME)} <span class="wave" aria-hidden="true">👋</span>`;
+    if (homeSubEl) homeSubEl.textContent = HOME_PROMPTS[new Date().getDate() % HOME_PROMPTS.length];
+  }
+
+  const homeMoodEl = document.getElementById('home-mood');
+
+  function renderMoodLog() {
+    if (!homeMoodEl) return;
+    const today = todayKey();
+    const sel = moodLog[today] || '';
+
+    const chips = EMOTIONS.map(e => `
+      <button type="button" class="mood-chip emotion-${e.valence}${e.label === sel ? ' selected' : ''}" data-mood="${escapeHtml(e.label)}" title="${escapeHtml(e.label)}" aria-label="${escapeHtml(e.label)}">
+        <span aria-hidden="true">${e.emoji}</span>
+      </button>`).join('');
+
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const m = moodLog[k];
+      const meta = m ? getEmotionMeta(m) : null;
+      days.push(`
+        <div class="mood-day${i === 0 ? ' today' : ''}">
+          <span class="mood-day-emoji">${meta ? meta.emoji : '·'}</span>
+          <span class="mood-day-lbl">${d.toLocaleDateString('en-US', { weekday: 'narrow' })}</span>
+        </div>`);
+    }
+
+    homeMoodEl.innerHTML = `
+      <div class="mood-head">
+        <div>
+          <h3 class="mood-title">How are you feeling today, ${escapeHtml(USER_NAME)}?</h3>
+          <p class="mood-sub">${sel ? `Today you feel ${escapeHtml(sel.toLowerCase())}.` : 'Tap to log today’s mood.'}</p>
+        </div>
+        <div class="mood-week" aria-label="This week">${days.join('')}</div>
+      </div>
+      <div class="mood-chips">${chips}</div>
+    `;
+  }
+
+  if (homeMoodEl) {
+    homeMoodEl.addEventListener('click', (e) => {
+      const chip = e.target.closest('.mood-chip');
+      if (!chip) return;
+      const mood = chip.getAttribute('data-mood');
+      const today = todayKey();
+      if (moodLog[today] === mood) delete moodLog[today]; // tap again to clear
+      else moodLog[today] = mood;
+      saveMood();
+      renderMoodLog();
+    });
+  }
+
   function renderHomeCards() {
+    renderHomeHeader();
+    renderDashboard();
+    renderFilters();
     confusionsListEl.innerHTML = '';
 
     if (confusions.length === 0) {
@@ -643,51 +1422,53 @@
     }
 
     emptyStateEl.style.display = 'none';
+
+    const filtered = confusions.filter(matchesFilters);
+    if (filtered.length === 0) {
+      confusionsListEl.style.display = 'block';
+      confusionsListEl.innerHTML = '<div class="no-match">No confusions match this filter. Try a different course or status.</div>';
+      return;
+    }
     confusionsListEl.style.display = 'flex';
 
-    confusions.forEach(card => {
+    filtered.forEach((card, idx) => {
       const cardEl = document.createElement('div');
       cardEl.className = 'confusion-card';
       cardEl.setAttribute('role', 'listitem');
       cardEl.tabIndex = 0;
 
-      const sourceLabel = card.source || 'General';
+      const course = card.course || 'General';
+      const col = courseColor(course);
       const currentStatus = card.understanding ? card.understanding.currentStatus : null;
-      const understoodAt = card.understanding ? card.understanding.understoodAt : null;
       const statusMeta = getUnderstandingBadgeMeta(currentStatus);
-
-      let understoodDateHtml = '';
-      if (currentStatus === 'Understood' && understoodAt) {
-        understoodDateHtml = `<span class="card-understood-date">Understood on ${escapeHtml(formatDateOnly(understoodAt))}</span>`;
-      }
+      const createdStr = formatDateOnly(card.createdAt);
 
       let questionPreviewHtml = '';
       if (card.act && card.act.questionDraft && card.act.questionDraft.trim()) {
-        questionPreviewHtml = `
-          <div class="card-meta-row" style="color: var(--accent-hover); font-weight: 500;">
-            <span>✎ My Question: “${escapeHtml(card.act.questionDraft)}”</span>
-          </div>
-        `;
+        questionPreviewHtml = `<div class="card-q"><span aria-hidden="true">✎</span> ${escapeHtml(card.act.questionDraft)}</div>`;
       }
 
       cardEl.innerHTML = `
         <div class="card-top-row">
-          <span class="card-source-badge">${escapeHtml(sourceLabel)}</span>
-          <div class="card-status-group">
-            <span class="status-badge ${statusMeta.className}">${escapeHtml(statusMeta.label)}</span>
-            ${understoodDateHtml}
-          </div>
+          <span class="course-code-badge" style="background:${col};">${escapeHtml(courseCode(course))}</span>
+          <span class="status-badge ${statusMeta.className}">${escapeHtml(statusMeta.label)}</span>
         </div>
         <div class="card-note-text">${escapeHtml(card.note)}</div>
         ${questionPreviewHtml}
-        <div class="card-progress-row" aria-label="Learning stages progress">
-          ${renderProgressItem('Capture', isCaptureComplete(card))}
-          <span class="progress-arrow" aria-hidden="true">→</span>
-          ${renderProgressItem('Clarify', isClarifyComplete(card))}
-          <span class="progress-arrow" aria-hidden="true">→</span>
-          ${renderProgressItem('Act', isActComplete(card))}
-          <span class="progress-arrow" aria-hidden="true">→</span>
-          ${renderProgressItem('Reflect', isReflectComplete(card))}
+        <div class="card-foot">
+          <div class="card-progress-row" aria-label="Learning stages progress">
+            ${renderProgressItem('Capture', isCaptureComplete(card))}
+            <span class="progress-arrow" aria-hidden="true">›</span>
+            ${renderProgressItem('Clarify', isClarifyComplete(card))}
+            <span class="progress-arrow" aria-hidden="true">›</span>
+            ${renderProgressItem('Act', isActComplete(card))}
+            <span class="progress-arrow" aria-hidden="true">›</span>
+            ${renderProgressItem('Reflect', isReflectComplete(card))}
+          </div>
+          <div class="card-foot-right">
+            ${cardEmotionArc(card)}
+            <span class="card-date" title="Source and capture date">${escapeHtml(card.source || 'General')} · ${escapeHtml(createdStr)}</span>
+          </div>
         </div>
       `;
 
@@ -701,19 +1482,32 @@
 
       confusionsListEl.appendChild(cardEl);
     });
+
+    // Scroll-triggered reveal: cards fade up as they enter the viewport
+    revealCardsInView();
   }
+
+  function revealCardsInView() {
+    const vh = window.innerHeight || 800;
+    document.querySelectorAll('#confusions-list .confusion-card:not(.revealed)').forEach(c => {
+      if (c.getBoundingClientRect().top < vh - 40) c.classList.add('revealed');
+    });
+  }
+
+  let revealTick = false;
+  window.addEventListener('scroll', () => {
+    if (revealTick) return;
+    revealTick = true;
+    requestAnimationFrame(() => { revealCardsInView(); revealTick = false; });
+  }, { passive: true });
 
   document.getElementById('btn-open-add').addEventListener('click', () => showView('capture', '__new__'));
   document.getElementById('btn-empty-add').addEventListener('click', () => showView('capture', '__new__'));
+  document.getElementById('btn-back-from-mypage').addEventListener('click', () => showView('home'));
+  document.getElementById('nav-home').addEventListener('click', () => showView('home'));
+  document.getElementById('nav-mypage').addEventListener('click', () => showView('mypage'));
+  document.getElementById('nav-brand').addEventListener('click', () => showView('home'));
 
-  document.getElementById('btn-reset-data').addEventListener('click', () => {
-    if (confirm('Reset to the initial 2 sample confusions? This will replace your current cards.')) {
-      confusions = createInitialSampleCards();
-      saveConfusions();
-      renderHomeCards();
-      showToast('Sample confusions reloaded');
-    }
-  });
 
   // ---------------------------------------------------------------------------
   // VIEW 2: INDIVIDUAL CONFUSION WORKSPACE CONTROLLER
@@ -752,20 +1546,9 @@
       workspaceUnderstandingDate.textContent = '';
     }
 
-    const stageCompletion = {
-      capture: isCaptureComplete(card),
-      clarify: isClarifyComplete(card),
-      act: isActComplete(card),
-      reflect: isReflectComplete(card)
-    };
-
-    document.querySelectorAll('#workspace-stages-grid .stage-tile').forEach(tile => {
-      const key = tile.getAttribute('data-stage');
-      const done = Boolean(stageCompletion[key]);
-      tile.classList.toggle('completed', done);
-      const icon = tile.querySelector('.stage-check-icon');
-      if (icon) icon.textContent = done ? '✓' : '';
-    });
+    openMoodStage = null;
+    renderWorkspaceTimeline(card);
+    renderWorkspaceEmotion(card);
 
     const target = getContinueTarget(card);
     if (target === 'workspace') {
@@ -780,12 +1563,91 @@
   document.getElementById('btn-open-understanding').addEventListener('click', () => showView('understanding'));
   document.getElementById('btn-open-revisit').addEventListener('click', () => showView('revisit'));
 
-  document.getElementById('workspace-stages-grid').addEventListener('click', (e) => {
-    const tile = e.target.closest('.stage-tile');
-    if (!tile) return;
-    const stage = tile.getAttribute('data-stage');
-    if (stage) showView(stage);
-  });
+  const workspaceTimelineEl = document.getElementById('workspace-timeline');
+  let openMoodStage = null;
+
+  function renderWorkspaceTimeline(card) {
+    if (!workspaceTimelineEl) return;
+    const uStatus = card.understanding && card.understanding.currentStatus;
+    const stages = [
+      { key: 'capture', num: '01', label: 'Capture', sub: 'Record the confusion', done: isCaptureComplete(card) },
+      { key: 'clarify', num: '02', label: 'Clarify', sub: 'Identify your gap', done: isClarifyComplete(card) },
+      { key: 'act', num: '03', label: 'Act', sub: 'Prepare your question', done: isActComplete(card) },
+      { key: 'reflect', num: '04', label: 'Reflect', sub: 'Evaluate and adjust', done: isReflectComplete(card) },
+      { key: 'understanding', num: '05', label: 'Understanding check', sub: 'Where you stand now', done: !!uStatus }
+    ];
+    workspaceTimelineEl.innerHTML = stages.map(st => {
+      const at = stageTime(card, st.key);
+      const right = st.done
+        ? `<span class="ws-tl-date">${escapeHtml(formatDateTime(at))}</span>`
+        : `<span class="ws-tl-add">Add +</span>`;
+      const emo = getStageEmotion(card, st.key);
+      const emoMeta = emo ? getEmotionMeta(emo) : null;
+      const moodBtn = `<button type="button" class="ws-tl-mood${emoMeta ? ' set' : ''}" data-moodstage="${st.key}" title="How you felt at this step">${emoMeta ? emoMeta.emoji : '<span class="ws-tl-mood-add">+</span>'}</button>`;
+      const picker = openMoodStage === st.key
+        ? `<div class="ws-mood-picker">${EMOTIONS.map(e => `<button type="button" class="ws-mood-opt${emo === e.label ? ' selected' : ''}" data-pick="${escapeHtml(e.label)}" title="${escapeHtml(e.label)}">${e.emoji}</button>`).join('')}${emo ? `<button type="button" class="ws-mood-opt ws-mood-clear" data-pick="">✕</button>` : ''}</div>`
+        : '';
+      return `
+        <div class="ws-tl-item${st.done ? ' done' : ''}" data-stage="${st.key}" role="button" tabindex="0">
+          <span class="ws-tl-dot" aria-hidden="true">${st.done ? '✓' : ''}</span>
+          <span class="ws-tl-body">
+            <span class="ws-tl-top">
+              <span class="ws-tl-title"><span class="ws-tl-num">${st.num}</span> ${escapeHtml(st.label)}</span>
+              <span class="ws-tl-right">${moodBtn}${right}</span>
+            </span>
+            <span class="ws-tl-sub">${escapeHtml(st.sub)}</span>
+            ${picker}
+          </span>
+        </div>`;
+    }).join('');
+  }
+
+  if (workspaceTimelineEl) {
+    workspaceTimelineEl.addEventListener('click', (e) => {
+      const card = getActiveConfusion();
+      if (!card) return;
+
+      // pick an emotion for the open stage
+      const pick = e.target.closest('.ws-mood-opt');
+      if (pick) {
+        const val = pick.getAttribute('data-pick');
+        if (openMoodStage) setStageEmotion(card, openMoodStage, val);
+        openMoodStage = null;
+        renderWorkspaceTimeline(card);
+        renderWorkspaceEmotion(card);
+        return;
+      }
+
+      // toggle the mood picker for a stage
+      const moodBtn = e.target.closest('.ws-tl-mood');
+      if (moodBtn) {
+        const stage = moodBtn.getAttribute('data-moodstage');
+        openMoodStage = (openMoodStage === stage) ? null : stage;
+        renderWorkspaceTimeline(card);
+        return;
+      }
+
+      // otherwise navigate to the stage
+      const item = e.target.closest('.ws-tl-item');
+      if (item) showView(item.getAttribute('data-stage'));
+    });
+  }
+
+  const workspaceEmotionEl = document.getElementById('workspace-emotion');
+
+  function renderWorkspaceEmotion(card) {
+    if (!workspaceEmotionEl) return;
+    const order = [['capture', 'Capture'], ['clarify', 'Clarify'], ['act', 'Act'], ['reflect', 'Reflect'], ['understanding', 'Check']];
+    const anySet = order.some(([k]) => getStageEmotion(card, k));
+    const slots = order.map(([k, lbl]) => {
+      const m = getStageEmotion(card, k);
+      const meta = m ? getEmotionMeta(m) : null;
+      return `<span class="ws-emo-slot${meta ? ' set' : ''}" title="${escapeHtml(lbl)}${m ? ': ' + escapeHtml(m) : ''}"><span class="ws-emo-face">${meta ? meta.emoji : '·'}</span><span class="ws-emo-lbl">${escapeHtml(lbl)}</span></span>`;
+    }).join('');
+    workspaceEmotionEl.innerHTML = `
+      <span class="ws-emotion-caption">${anySet ? 'Feelings across your journey' : 'Log how you felt at each step (tap a step below)'}</span>
+      <span class="ws-emo-slots">${slots}</span>`;
+  }
 
   btnContinueLearning.addEventListener('click', () => {
     const card = getActiveConfusion();
@@ -803,6 +1665,121 @@
   const captureCapturedTime = document.getElementById('capture-captured-time');
   const btnBackTopCapture = document.getElementById('btn-back-top-capture');
   const btnCaptureBack = document.getElementById('btn-capture-back');
+  const captureEmotionGrid = document.getElementById('capture-emotion-grid');
+  const captureEmotionCustomRow = document.getElementById('capture-emotion-custom-row');
+  const captureEmotionCustomInput = document.getElementById('capture-emotion-custom');
+  const btnCaptureEmotionCustomSave = document.getElementById('btn-capture-emotion-custom-save');
+
+  function getCaptureEmotionValue() {
+    const card = getActiveConfusion();
+    return card ? (card.emotion && card.emotion.before) : pendingEmotionBefore;
+  }
+
+  function setCaptureEmotion(value) {
+    const card = getActiveConfusion();
+    if (card) {
+      card.emotion = card.emotion || { before: null, beforeAt: null, after: null, afterAt: null };
+      card.emotion.before = value || null;
+      if (value && !card.emotion.beforeAt) card.emotion.beforeAt = new Date().toISOString();
+      touchCardActivity(card, 'capture');
+      showSavedIndicator('capture');
+    } else {
+      pendingEmotionBefore = value || '';
+    }
+    buildEmotionGrid(captureEmotionGrid, value);
+  }
+
+  if (captureEmotionGrid) {
+    captureEmotionGrid.addEventListener('click', (e) => {
+      const chip = e.target.closest('.emotion-chip');
+      if (!chip) return;
+      const val = chip.getAttribute('data-emotion');
+      if (val === '__custom__') {
+        captureEmotionCustomRow.style.display = 'flex';
+        captureEmotionCustomInput.focus();
+        return;
+      }
+      captureEmotionCustomRow.style.display = 'none';
+      setCaptureEmotion(val);
+    });
+  }
+
+  function saveCaptureCustomEmotion() {
+    const txt = captureEmotionCustomInput.value.trim();
+    if (!txt) return;
+    setCaptureEmotion(txt);
+    captureEmotionCustomRow.style.display = 'none';
+    captureEmotionCustomInput.value = '';
+  }
+
+  if (btnCaptureEmotionCustomSave) {
+    btnCaptureEmotionCustomSave.addEventListener('click', saveCaptureCustomEmotion);
+    captureEmotionCustomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveCaptureCustomEmotion(); }
+    });
+  }
+
+  // --- Course selection (Capture) ---
+  const captureCourseGrid = document.getElementById('capture-course-grid');
+  const captureCourseCustomRow = document.getElementById('capture-course-custom-row');
+  const captureCourseCustomInput = document.getElementById('capture-course-custom');
+  const btnCaptureCourseSave = document.getElementById('btn-capture-course-save');
+
+  function getCaptureCourseValue() {
+    const card = getActiveConfusion();
+    return card ? card.course : pendingCourse;
+  }
+
+  function buildCourseGrid(selected) {
+    if (!captureCourseGrid) return;
+    const sel = selected || '';
+    const courses = getKnownCourses();
+    if (sel && !courses.includes(sel)) courses.push(sel); // show a just-added new course
+    const chips = courses.map(name => `
+      <button type="button" class="course-chip${name === sel ? ' selected' : ''}" data-course="${escapeHtml(name)}" style="--course-color: ${courseColor(name)};">
+        <span class="course-dot" aria-hidden="true"></span>${escapeHtml(name)}
+      </button>`).join('');
+    const addChip = `<button type="button" class="course-chip course-chip-add" data-course="__new__"><span aria-hidden="true">+</span> New course</button>`;
+    captureCourseGrid.innerHTML = chips + addChip;
+  }
+
+  function setCaptureCourse(name) {
+    const card = getActiveConfusion();
+    if (card) {
+      card.course = name || 'General';
+      touchCardActivity(card, 'capture');
+      showSavedIndicator('capture');
+    } else {
+      pendingCourse = name || '';
+    }
+    buildCourseGrid(name);
+  }
+
+  if (captureCourseGrid) {
+    captureCourseGrid.addEventListener('click', (e) => {
+      const chip = e.target.closest('.course-chip');
+      if (!chip) return;
+      const val = chip.getAttribute('data-course');
+      if (val === '__new__') {
+        captureCourseCustomRow.style.display = 'flex';
+        captureCourseCustomInput.focus();
+        return;
+      }
+      captureCourseCustomRow.style.display = 'none';
+      setCaptureCourse(val);
+    });
+    const saveCustomCourse = () => {
+      const txt = captureCourseCustomInput.value.trim();
+      if (!txt) return;
+      setCaptureCourse(txt);
+      captureCourseCustomRow.style.display = 'none';
+      captureCourseCustomInput.value = '';
+    };
+    btnCaptureCourseSave.addEventListener('click', saveCustomCourse);
+    captureCourseCustomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveCustomCourse(); }
+    });
+  }
 
   function updateCaptureBackLabels() {
     if (!currentActiveId && isNewCaptureSession) {
@@ -817,6 +1794,7 @@
   function renderCaptureView() {
     const card = getActiveConfusion();
     pendingNewSource = '';
+    if (!card) { pendingEmotionBefore = ''; pendingCourse = ''; }
 
     if (card) {
       const selectedCat = card.source === 'General' ? '' : (card.source || '');
@@ -838,6 +1816,11 @@
       captureInputNote.focus();
     }
 
+    if (captureEmotionCustomRow) captureEmotionCustomRow.style.display = 'none';
+    buildEmotionGrid(captureEmotionGrid, getCaptureEmotionValue());
+    if (captureCourseCustomRow) captureCourseCustomRow.style.display = 'none';
+    buildCourseGrid(getCaptureCourseValue());
+
     updateCaptureBackLabels();
   }
 
@@ -846,6 +1829,7 @@
     const newId = 'c_' + Date.now();
     const newCard = {
       id: newId,
+      course: pendingCourse || 'General',
       source: pendingNewSource || 'General',
       note: noteText,
       createdAt: nowIso,
@@ -877,12 +1861,20 @@
         updatedAt: null,
         understoodAt: null,
         history: []
+      },
+      emotion: {
+        before: pendingEmotionBefore || null,
+        beforeAt: pendingEmotionBefore ? nowIso : null,
+        after: null,
+        afterAt: null
       }
     };
 
     confusions.unshift(newCard);
     currentActiveId = newId;
     isNewCaptureSession = false;
+    pendingEmotionBefore = '';
+    pendingCourse = '';
     saveConfusions();
     showSavedIndicator('capture');
     updateCaptureBackLabels();
@@ -1768,6 +2760,7 @@
     understandingSourceBadge.textContent = card.source || 'General';
     understandingOriginalNote.textContent = card.note;
     renderUnderstandingPanels(card);
+    renderUnderstandingEmotion(card);
   }
 
   function renderUnderstandingPanels(card) {
@@ -1841,6 +2834,75 @@
     showSavedIndicator('understanding');
     renderUnderstandingPanels(card);
   });
+
+  // --- Emotion after (Understanding Check) ---
+  const understandingEmotionGrid = document.getElementById('understanding-emotion-grid');
+  const understandingEmotionCustomRow = document.getElementById('understanding-emotion-custom-row');
+  const understandingEmotionCustomInput = document.getElementById('understanding-emotion-custom');
+  const btnUnderstandingEmotionCustomSave = document.getElementById('btn-understanding-emotion-custom-save');
+  const understandingEmotionShift = document.getElementById('understanding-emotion-shift');
+
+  function renderUnderstandingEmotion(card) {
+    if (!understandingEmotionGrid) return;
+    const em = card.emotion || {};
+    buildEmotionGrid(understandingEmotionGrid, em.after);
+    understandingEmotionCustomRow.style.display = 'none';
+
+    if (em.before && em.after) {
+      const b = getEmotionMeta(em.before);
+      const a = getEmotionMeta(em.after);
+      const improved = b.valence === 'negative' && (a.valence === 'positive' || a.valence === 'neutral');
+      const note = improved ? 'That moved in a good direction.' : '';
+      understandingEmotionShift.style.display = 'flex';
+      understandingEmotionShift.innerHTML = `
+        <span class="shift-chip shift-${b.valence}">${b.emoji} ${escapeHtml(b.label)}</span>
+        <span class="shift-arrow" aria-hidden="true">→</span>
+        <span class="shift-chip shift-${a.valence}">${a.emoji} ${escapeHtml(a.label)}</span>
+        ${note ? `<span class="shift-note">${note}</span>` : ''}
+      `;
+    } else {
+      understandingEmotionShift.style.display = 'none';
+      understandingEmotionShift.innerHTML = '';
+    }
+  }
+
+  function setUnderstandingEmotion(value) {
+    const card = getActiveConfusion();
+    if (!card) return;
+    card.emotion = card.emotion || { before: null, beforeAt: null, after: null, afterAt: null };
+    card.emotion.after = value || null;
+    card.emotion.afterAt = value ? new Date().toISOString() : null;
+    touchCardActivity(card, null);
+    showSavedIndicator('understanding');
+    renderUnderstandingEmotion(card);
+  }
+
+  if (understandingEmotionGrid) {
+    understandingEmotionGrid.addEventListener('click', (e) => {
+      const chip = e.target.closest('.emotion-chip');
+      if (!chip) return;
+      const val = chip.getAttribute('data-emotion');
+      if (val === '__custom__') {
+        understandingEmotionCustomRow.style.display = 'flex';
+        understandingEmotionCustomInput.focus();
+        return;
+      }
+      understandingEmotionCustomRow.style.display = 'none';
+      setUnderstandingEmotion(val);
+    });
+
+    const saveCustom = () => {
+      const txt = understandingEmotionCustomInput.value.trim();
+      if (!txt) return;
+      setUnderstandingEmotion(txt);
+      understandingEmotionCustomRow.style.display = 'none';
+      understandingEmotionCustomInput.value = '';
+    };
+    btnUnderstandingEmotionCustomSave.addEventListener('click', saveCustom);
+    understandingEmotionCustomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveCustom(); }
+    });
+  }
 
   btnToggleUHistory.addEventListener('click', () => {
     isUHistoryOpen = !isUHistoryOpen;
@@ -2175,6 +3237,7 @@
 
   function init() {
     loadConfusions();
+    loadMood();
     showView('home');
   }
 
