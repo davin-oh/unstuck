@@ -3491,3 +3491,22 @@ select:focus-visible {
 .ws-mood-opt:hover { background: var(--bg-subtle); transform: translateY(-1px); }
 .ws-mood-opt.selected { border-color: var(--accent-primary); background: var(--accent-subtle); border-width: 2px; }
 .ws-mood-clear { color: var(--text-light); font-size: 0.85rem; }
+
+/* ===========================================================================
+   V4.2 — per-step bullet summary in the confusion timeline
+   =========================================================================== */
+.ws-tl-notes { display: flex; flex-direction: column; gap: 3px; margin-top: 9px; }
+.ws-tl-note {
+  display: block;
+  position: relative;
+  padding-left: 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.ws-tl-note::before {
+  content: '\2022';
+  position: absolute;
+  left: 3px;
+  color: var(--text-light);
+}

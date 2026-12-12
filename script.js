@@ -1518,7 +1518,6 @@
   const workspaceTitle = document.getElementById('workspace-title');
   const workspaceUnderstandingBadge = document.getElementById('workspace-understanding-badge');
   const workspaceUnderstandingDate = document.getElementById('workspace-understanding-date');
-  const btnContinueLearning = document.getElementById('btn-continue-learning');
 
   function renderWorkspaceView() {
     const card = getActiveConfusion();
@@ -1549,22 +1548,47 @@
     openMoodStage = null;
     renderWorkspaceTimeline(card);
     renderWorkspaceEmotion(card);
-
-    const target = getContinueTarget(card);
-    if (target === 'workspace') {
-      btnContinueLearning.textContent = 'Continue Learning →';
-    } else {
-      btnContinueLearning.textContent = `Continue Learning (${getStageDisplayName(target)}) →`;
-    }
   }
 
   document.getElementById('btn-back-from-workspace').addEventListener('click', () => showView('home'));
   document.getElementById('btn-workspace-home').addEventListener('click', () => showView('home'));
   document.getElementById('btn-open-understanding').addEventListener('click', () => showView('understanding'));
-  document.getElementById('btn-open-revisit').addEventListener('click', () => showView('revisit'));
 
   const workspaceTimelineEl = document.getElementById('workspace-timeline');
   let openMoodStage = null;
+
+  function truncateText(s, n) {
+    s = String(s || '').trim();
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  // Concise bullet summary of what was recorded at each journey step
+  function stageSummary(card, key) {
+    const out = [];
+    if (key === 'capture') {
+      if (card.source) out.push(`Captured from ${card.source}`);
+    } else if (key === 'clarify') {
+      const c = card.clarify || {};
+      if (c.priorKnowledge) out.push(`Already understand: ${truncateText(c.priorKnowledge, 70)}`);
+      (c.confusionDetails || []).forEach(d => d && out.push(truncateText(d, 70)));
+      if (c.primaryConcern) out.push(truncateText(c.primaryConcern, 70));
+    } else if (key === 'act') {
+      const a = card.act || {};
+      if (a.questionDraft) out.push(`Question: “${truncateText(a.questionDraft, 70)}”`);
+      (a.helpPreferences || []).forEach(h => h && out.push(`Wants: ${truncateText(h, 60)}`));
+      (a.plannedStrategies || []).forEach(s => s && out.push(`Plan: ${truncateText(s, 60)}`));
+    } else if (key === 'reflect') {
+      const r = card.reflect || {};
+      if (r.timeSpent) out.push(`Time spent: ${truncateText(r.timeSpent, 60)}`);
+      if (r.noneHelped) out.push('Nothing helped yet');
+      (r.helpfulStrategies || []).forEach(s => s && out.push(`Helped: ${truncateText(s, 60)}`));
+      if (r.nextDecision) out.push(`Next: ${truncateText(r.nextDecision, 60)}`);
+    } else if (key === 'understanding') {
+      const u = card.understanding || {};
+      if (u.currentStatus) out.push(`Marked as ${u.currentStatus}`);
+    }
+    return out.slice(0, 4);
+  }
 
   function renderWorkspaceTimeline(card) {
     if (!workspaceTimelineEl) return;
@@ -1587,6 +1611,10 @@
       const picker = openMoodStage === st.key
         ? `<div class="ws-mood-picker">${EMOTIONS.map(e => `<button type="button" class="ws-mood-opt${emo === e.label ? ' selected' : ''}" data-pick="${escapeHtml(e.label)}" title="${escapeHtml(e.label)}">${e.emoji}</button>`).join('')}${emo ? `<button type="button" class="ws-mood-opt ws-mood-clear" data-pick="">✕</button>` : ''}</div>`
         : '';
+      const notes = stageSummary(card, st.key);
+      const notesHtml = notes.length
+        ? `<span class="ws-tl-notes">${notes.map(n => `<span class="ws-tl-note">${escapeHtml(n)}</span>`).join('')}</span>`
+        : '';
       return `
         <div class="ws-tl-item${st.done ? ' done' : ''}" data-stage="${st.key}" role="button" tabindex="0">
           <span class="ws-tl-dot" aria-hidden="true">${st.done ? '✓' : ''}</span>
@@ -1596,6 +1624,7 @@
               <span class="ws-tl-right">${moodBtn}${right}</span>
             </span>
             <span class="ws-tl-sub">${escapeHtml(st.sub)}</span>
+            ${notesHtml}
             ${picker}
           </span>
         </div>`;
@@ -1648,13 +1677,6 @@
       <span class="ws-emotion-caption">${anySet ? 'Feelings across your journey' : 'Log how you felt at each step (tap a step below)'}</span>
       <span class="ws-emo-slots">${slots}</span>`;
   }
-
-  btnContinueLearning.addEventListener('click', () => {
-    const card = getActiveConfusion();
-    if (!card) return;
-    const target = getContinueTarget(card);
-    showView(target === 'workspace' ? 'revisit' : target);
-  });
 
   // ---------------------------------------------------------------------------
   // VIEW 3: STAGE 01 — CAPTURE CONTROLLER (Unified New & Edit + Autosave)
